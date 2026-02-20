@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: AgileBoard
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/agileboard}
+    username: ${SPRING_DATASOURCE_USERNAME:agileboard}
+    password: ${SPRING_DATASOURCE_PASSWORD:agileboard_secret}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:noreply@agileboard.com}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+server:
+  port: 8080
+
+jwt:
+  secret: ${JWT_SECRET:YWdpbGVib2FyZC1zZWNyZXQta2V5LWZvci1qd3QtdG9rZW4tZ2VuZXJhdGlvbi0yMDI0}
+  expiration: 86400000
+
+app:
+  cors:
+    allowed-origins: http://localhost:3000,http://localhost:5173
