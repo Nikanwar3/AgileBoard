@@ -20,8 +20,9 @@ A full-stack **Kanban-style project management platform** built with **Spring Bo
 - **Method-Level Security** — Spring Security `@PreAuthorize` annotations on sensitive endpoints
 
 ### Automation
-- **Deadline Reminders** — Scheduled service that checks every hour for tasks with upcoming deadlines
+- **Deadline Reminders** — Scheduled service that checks every hour for tasks with upcoming deadlines, dispatching reminders concurrently across a fixed worker thread pool (`ExecutorService` + `CompletableFuture`) before persisting results
 - **Toast Notifications** — Client-side deadline alerts for tasks due within 3 days
+- **Request Logging** — A `jakarta.servlet.Filter` logs method, path, status, and duration for every request
 
 ### Technical Highlights
 - **REST API** — Clean, well-structured RESTful endpoints
@@ -80,7 +81,7 @@ docker-compose up --build
 
 ### Option 2: Local Development
 
-#### 1. Start PostgreSQL
+#### 1. Start PostgreSQL (default profile)
 ```bash
 docker run -d --name agileboard-db \
   -e POSTGRES_DB=agileboard \
@@ -88,6 +89,20 @@ docker run -d --name agileboard-db \
   -e POSTGRES_PASSWORD=agileboard_secret \
   -p 5432:5432 \
   postgres:15-alpine
+```
+
+#### 1b. Or run against MySQL instead
+```bash
+docker run -d --name agileboard-mysql \
+  -e MYSQL_DATABASE=agileboard \
+  -e MYSQL_USER=agileboard \
+  -e MYSQL_PASSWORD=agileboard_secret \
+  -e MYSQL_ROOT_PASSWORD=root_secret \
+  -p 3306:3306 \
+  mysql:8
+
+cd backend
+SPRING_PROFILES_ACTIVE=mysql ./mvnw spring-boot:run
 ```
 
 #### 2. Start Backend
@@ -104,6 +119,32 @@ npm install
 npm run dev
 # App runs on http://localhost:5173
 ```
+
+---
+
+## ☸️ Kubernetes Deployment
+
+Manifests live in `k8s/`. They assume the backend/frontend images are built from the existing Dockerfiles and pushed to a registry the cluster can pull from.
+
+```bash
+# Build and (if using a remote registry) push images
+docker build -t agileboard-backend:latest ./backend
+docker build -t agileboard-frontend:latest ./frontend
+
+# Provide secrets (never commit the real file)
+cp k8s/secret.example.yaml k8s/secret.yaml
+# edit k8s/secret.yaml with real values, then:
+kubectl apply -f k8s/secret.yaml
+
+# Deploy everything else
+kubectl apply -f k8s/configmap.yaml
+kubectl apply -f k8s/postgres.yaml
+kubectl apply -f k8s/backend.yaml
+kubectl apply -f k8s/frontend.yaml
+kubectl apply -f k8s/ingress.yaml
+```
+
+The backend Deployment runs 2 replicas behind a `Service`, with readiness/liveness probes against Spring Boot Actuator's `/actuator/health` endpoint, and an `Ingress` routes `/api` to the backend and `/` to the frontend.
 
 ---
 
@@ -156,11 +197,12 @@ Tests include:
 | Layer | Technology |
 |-------|-----------|
 | Backend | Java 17, Spring Boot 3.2, Spring Security, Spring Data JPA |
+| Concurrency | `ExecutorService` + `CompletableFuture` (deadline reminder dispatch), custom `jakarta.servlet.Filter` |
 | Frontend | Vue.js 3, Vite, Pinia, Vue Router, Axios |
-| Database | PostgreSQL 15 |
+| Database | PostgreSQL 15 (default), MySQL 8 (`mysql` profile) |
 | Auth | JWT (jjwt 0.12), BCrypt |
 | Testing | JUnit 5, Mockito, MockMvc, H2 |
-| DevOps | Docker, Docker Compose, Nginx |
+| DevOps | Docker, Docker Compose, Kubernetes, Nginx |
 | UI/UX | CSS Custom Properties, Glassmorphism, Inter Font |
 
 ---

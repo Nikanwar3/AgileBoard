@@ -16,6 +16,7 @@ frontend/.npm/
 .env.*.local
 backend/**/application-secret.yml
 backend/**/application-prod.yml
+k8s/secret.yaml
 
 # Docker
 *.log
